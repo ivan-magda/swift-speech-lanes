@@ -1,40 +1,23 @@
-import Foundation
 import Testing
 
 @testable import SpeechLanes
 
-/// The early-accept decision: the first lane clearing `acceptConfidence` ends the race before any
-/// lower-priority lane runs.
 @Suite struct EarlyAcceptTests {
-  @Test func unscoredLaneNeverEarlyAccepts() {
-    // given — an engine that reports no confidence must not short-circuit the race
-    let lane = scored("no confidence", confidence: nil)
+    @Test(arguments: [
+        (nil, 0.6, false),
+        (0.59, 0.6, false),
+        (0.6, 0.6, true),
+        (0.9, 0.6, true),
+        (0.6, 0.75, false)
+    ])
+    func acceptsEarlyAtOrAboveTheThreshold(_ confidence: Double?, threshold: Double, expected: Bool) {
+        // given
+        let lane = scored("voice note", confidence: confidence)
 
-    // when / then
-    #expect(!SpeechLaneTranscriber.clearsEarlyAccept(lane, threshold: 0.6))
-  }
+        // when
+        let accepted = SpeechLaneTranscriber.clearsEarlyAccept(lane, threshold: threshold)
 
-  @Test func exactlyAtThresholdAccepts() {
-    // given — the comparison is inclusive
-    let lane = scored("boundary", confidence: 0.6)
-
-    // when / then
-    #expect(SpeechLaneTranscriber.clearsEarlyAccept(lane, threshold: 0.6))
-  }
-
-  @Test func justBelowThresholdDefersToTheArbiter() {
-    // given
-    let lane = scored("almost", confidence: 0.59)
-
-    // when / then
-    #expect(!SpeechLaneTranscriber.clearsEarlyAccept(lane, threshold: 0.6))
-  }
-
-  @Test func aClearMatchAccepts() {
-    // given
-    let lane = scored("clear match", confidence: 0.9)
-
-    // when / then
-    #expect(SpeechLaneTranscriber.clearsEarlyAccept(lane, threshold: 0.6))
-  }
+        // then
+        #expect(accepted == expected)
+    }
 }

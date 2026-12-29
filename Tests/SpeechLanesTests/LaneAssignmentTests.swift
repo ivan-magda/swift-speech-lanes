@@ -4,80 +4,58 @@ import Testing
 @testable import SpeechLanes
 
 private func noEquivalent(_ locale: Locale) async -> Locale? { nil }
-private func ruEquivalent(_ locale: Locale) async -> Locale? { Locale(identifier: "ru-RU") }
 
-/// Lane assignment over injected engine-support lists: speech where a model exists, dictation as the
-/// fallback, priority to speech, and dropped when neither engine supports the locale.
 @Suite struct LaneAssignmentTests {
-  @Test func speechSupportedLocaleBecomesASpeechLane() async {
-    // given / when
-    let lanes = await LaneResolver.lanes(
-      for: [Locale(identifier: "en-US")],
-      speechLocales: [Locale(identifier: "en-US")],
-      dictationLocales: [],
-      speechEquivalent: noEquivalent,
-      dictationEquivalent: noEquivalent
-    )
+    @Test func assignsSupportedLanesInPriorityOrder() async {
+        // given — only Dictation supports Russian, both engines support English
+        let russian = Locale(identifier: "ru-RU")
+        let english = Locale(identifier: "en-US")
+        let unsupported = Locale(identifier: "xx")
 
-    // then
-    #expect(lanes == [.speech(Locale(identifier: "en-US"))])
-  }
+        // when
+        let lanes = await LaneResolver.lanes(
+            for: [russian, unsupported, english],
+            speechLocales: [english],
+            dictationLocales: [english, russian],
+            speechEquivalent: noEquivalent,
+            dictationEquivalent: noEquivalent
+        )
 
-  @Test func speechUnsupportedButDictationSupportedFallsBackToDictation() async {
-    // given — ru-RU has no SpeechTranscriber model; this is the headline fallback path
-    // when
-    let lanes = await LaneResolver.lanes(
-      for: [Locale(identifier: "ru-RU")],
-      speechLocales: [Locale(identifier: "en-US")],
-      dictationLocales: [Locale(identifier: "ru-RU")],
-      speechEquivalent: noEquivalent,
-      dictationEquivalent: noEquivalent
-    )
+        // then
+        #expect(lanes == [.dictation(russian), .speech(english)])
+    }
 
-    // then
-    #expect(lanes == [.dictation(Locale(identifier: "ru-RU"))])
-  }
+    @Test func speechWorksWithoutAnyDictationModels() async {
+        // given
+        let english = Locale(identifier: "en-US")
 
-  @Test func speechWinsWhenBothEnginesSupportTheLocale() async {
-    // given / when
-    let lanes = await LaneResolver.lanes(
-      for: [Locale(identifier: "en-US")],
-      speechLocales: [Locale(identifier: "en-US")],
-      dictationLocales: [Locale(identifier: "en-US")],
-      speechEquivalent: noEquivalent,
-      dictationEquivalent: noEquivalent
-    )
+        // when
+        let lanes = await LaneResolver.lanes(
+            for: [english],
+            speechLocales: [english],
+            dictationLocales: [],
+            speechEquivalent: noEquivalent,
+            dictationEquivalent: noEquivalent
+        )
 
-    // then
-    #expect(lanes == [.speech(Locale(identifier: "en-US"))])
-  }
+        // then
+        #expect(lanes == [.speech(english)])
+    }
 
-  @Test func localeUnsupportedByBothEnginesIsDropped() async {
-    // given / when
-    let lanes = await LaneResolver.lanes(
-      for: [Locale(identifier: "xx")],
-      speechLocales: [Locale(identifier: "en-US")],
-      dictationLocales: [Locale(identifier: "ru-RU")],
-      speechEquivalent: noEquivalent,
-      dictationEquivalent: noEquivalent
-    )
+    @Test func partialTagWidensIntoADictationLane() async {
+        // given
+        let requested = Locale(identifier: "ru")
+        let supported = Locale(identifier: "ru-RU")
 
-    // then
-    #expect(lanes.isEmpty)
-  }
+        // when
+        let lanes = await LaneResolver.lanes(
+            for: [requested],
+            speechLocales: [Locale(identifier: "en-US")],
+            dictationLocales: [supported],
+            speechEquivalent: noEquivalent
+        ) { $0 == requested ? supported : nil }
 
-  @Test func partialTagWidensIntoADictationLane() async {
-    // given — "ru" widens to ru-RU via the dictation engine's equivalence
-    // when
-    let lanes = await LaneResolver.lanes(
-      for: [Locale(identifier: "ru")],
-      speechLocales: [Locale(identifier: "en-US")],
-      dictationLocales: [Locale(identifier: "ru-RU")],
-      speechEquivalent: noEquivalent,
-      dictationEquivalent: ruEquivalent
-    )
-
-    // then
-    #expect(lanes == [.dictation(Locale(identifier: "ru-RU"))])
-  }
+        // then
+        #expect(lanes == [.dictation(supported)])
+    }
 }
