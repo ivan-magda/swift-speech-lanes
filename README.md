@@ -135,10 +135,6 @@ struct StubTranscriber: SpeechTranscribing {
 
 Browse the [API reference](https://ivan-magda.github.io/swift-speech-lanes/documentation/speechlanes/) or see how the [live tests](Tests/SpeechLanesTests/LiveTranscriptionTests.swift) transcribe English, Russian and mixed recordings.
 
-## Documentation
-
-Browse the [API reference](https://ivan-magda.github.io/swift-speech-lanes/documentation/speechlanes/) or see how the [live tests](Tests/SpeechLanesTests/LiveTranscriptionTests.swift) transcribe English, Russian and mixed recordings.
-
 ## Contributing
 
 Run `swift build`, `swift test` and `swiftlint --strict` before opening a pull request. The default tests run without speech models or network access.
